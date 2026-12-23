@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>راهنمای پروژه سیستم پایگاه داده تعمیرگاه خودرو</title>
+  <meta name="description" content="راهنمای جامع پروژه عملی پایگاه داده (PostgreSQL 15+) — دانشگاه اصفهان — محمد کریمی و معصومه براتی">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --surface-code: #0f172a;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-soft: #dbeafe;
+      --primary-text: #1e3a8a;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --success: #15803d;
+      --success-soft: #dcfce7;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
+      --svg-bg: #f8fafc;
+      --svg-card: #ffffff;
+      --svg-header: #1e3a8a;
+      --svg-header-text: #ffffff;
+      --svg-border: #cbd5e1;
+      --svg-line: #475569;
+      --svg-text: #0f172a;
+      --svg-muted: #64748b;
+      --svg-label-bg: #eff6ff;
+      --svg-label-border: #bfdbfe;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font-sans: 'Vazirmatn', 'SF Arabic', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #172033;
+      --surface-code: #020617;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --primary-text: #93c5fd;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.15);
+      --success: #4ade80;
+      --success-soft: rgba(34, 197, 94, 0.16);
+      --warning: #fbbf24;
+      --warning-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      --svg-bg: #0f172a;
+      --svg-card: #1e293b;
+      --svg-header: #2563eb;
+      --svg-header-text: #ffffff;
+      --svg-border: #334155;
+      --svg-line: #94a3b8;
+      --svg-text: #f1f5f9;
+      --svg-muted: #94a3b8;
+      --svg-label-bg: #1e293b;
+      --svg-label-border: #3b82f6;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code, pre, .mono {
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    code {
+      font-size: 0.86em;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      padding: 0.14em 0.44em;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .skip-link {
+      position: absolute;
+      inset-inline-start: -9999px;
+      top: 0;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.6rem 1rem;
+      z-index: 1000;
+      border-radius: 0 0 8px 0;
+    }
+    .skip-link:focus {
+      inset-inline-start: 0;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1d4ed8, #0f766e);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.42rem 0.85rem;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .btn:hover {
+      border-color: var(--primary);
+      background: var(--surface-alt);
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Layout */
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 1.75rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      position: sticky;
+      top: 4.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      margin: 0 0 0.65rem;
+      padding: 0 0.5rem;
+    }
+
+    .toc {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover,
+    .toc a.active {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .toc-num {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .toc a.active .toc-num {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .sidebar-footer {
+      margin-top: 1rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.82rem;
+    }
+
+    /* Main Content */
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      min-width: 0;
+    }
+
+    /* Hero Card */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #1d4ed8, #0f766e, #2563eb);
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 0.85rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .hero p {
+      margin: 0 0 1.4rem;
+      color: var(--text-muted);
+      max-width: 72ch;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .meta-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.8rem 1rem;
+    }
+
+    .meta-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .meta-value {
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    /* Sections */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.65rem 1.75rem;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 5rem;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.15rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.28rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .sec-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      font-size: 0.9rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 1.25rem 0 0.6rem;
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1.05rem;
+      border-inline-start: 4px solid var(--primary);
+      background: var(--primary-soft);
+      color: var(--text);
+      font-size: 0.92rem;
+      margin: 1rem 0;
+    }
+    .callout.warning {
+      border-inline-start-color: var(--warning);
+      background: var(--warning-soft);
+    }
+    .callout.success {
+      border-inline-start-color: var(--success);
+      background: var(--success-soft);
+    }
+
+    /* File tree */
+    .tree {
+      background: var(--surface-code);
+      color: #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 1.1rem 1.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      line-height: 1.75;
+      overflow-x: auto;
+      direction: ltr;
+      text-align: left;
+    }
+    .tree .hl {
+      color: #5eead4;
+      font-weight: 700;
+    }
+    .tree .cm {
+      color: #94a3b8;
+    }
+
+    /* SVG Container */
+    .er-wrap {
+      background: var(--svg-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      overflow-x: auto;
+      direction: ltr;
+    }
+    .er-wrap svg {
+      width: 100%;
+      min-width: 780px;
+      height: auto;
+      display: block;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-blue { background: var(--primary-soft); color: var(--primary-text); }
+    .pill-green { background: var(--success-soft); color: var(--success); }
+    .pill-amber { background: var(--warning-soft); color: var(--warning); }
+    .pill-red { background: var(--danger-soft); color: var(--danger); }
+    .pill-teal { background: var(--accent-soft); color: var(--accent); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .tab-btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: var(--surface-alt);
+    }
+
+    /* Trigger Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.9rem;
+      margin: 0.75rem 0 1.25rem;
+    }
+
+    .card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.1rem;
+    }
+
+    .card h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.94rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.87rem;
+      color: var(--text-muted);
+    }
+
+    /* Code Blocks with Copy */
+    .code-block {
+      position: relative;
+      background: var(--surface-code);
+      color: #f8fafc;
+      border-radius: var(--radius-sm);
+      margin: 0.6rem 0 1.15rem;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.9rem;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      direction: ltr;
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover {
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    .copy-btn.copied {
+      background: #15803d;
+      border-color: #15803d;
+      color: #fff;
+    }
+    .code-block pre {
+      margin: 0;
+      padding: 0.95rem 1.05rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.68;
+      text-align: left;
+    }
+
+    /* Accordions */
+    .accordion-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    details.acc {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    details.acc summary {
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    details.acc summary::-webkit-details-marker {
+      display: none;
+    }
+    details.acc summary::after {
+      content: "▾";
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      transition: transform 0.15s;
+      flex-shrink: 0;
+    }
+    details.acc[open] summary::after {
+      transform: rotate(180deg);
+    }
+    details.acc[open] summary {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .acc-body {
+      padding: 0.85rem 1.05rem;
+      font-size: 0.89rem;
+      background: var(--surface);
+    }
+    .acc-title {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    /* Checklist */
+    .checklist {
+      list-style: none;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .checklist label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: border-color 0.15s;
+    }
+    .checklist label:hover {
+      border-color: var(--primary);
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 0.35rem;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+    .checklist input:checked + span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .progress-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      margin: 0.5rem 0 0.75rem;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.25s ease;
+    }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .team-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.15rem;
+    }
+    .team-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin: 0 0 0.2rem;
+    }
+    .team-role {
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 0.6rem;
+    }
+    .team-card ul {
+      margin: 0;
+      padding-inline-start: 1.2rem;
+      font-size: 0.87rem;
+      color: var(--text-muted);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      padding: 1.5rem 1rem 0.5rem;
+    }
+
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+      }
+      .toc {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+      .toc a {
+        font-size: 0.82rem;
+      }
+    }
+
+    @media print {
+      .topbar, .sidebar, .copy-btn {
+        display: none !important;
+      }
+      .shell {
+        grid-template-columns: 1fr;
+        padding: 0;
+      }
+      .section, .hero {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">رفتن به محتوای اصلی</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+          </svg>
+        </div>
+        <span>راهنمای پروژه پایگاه داده تعمیرگاه خودرو</span>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="git-workflow.md">راهنمای گیتهاب تیمی</a>
+        <button id="theme-toggle" class="btn" type="button" aria-label="تغییر تم روشن یا تاریک">
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span id="theme-label">حالت تاریک</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="فهرست مطالب">
+      <p class="sidebar-title">فهرست مطالب</p>
+      <ul class="toc" id="toc-list">
+        <li><a href="#overview"><span class="toc-num">۱</span>معرفی و ساختار فایل‌ها</a></li>
+        <li><a href="#er-diagram"><span class="toc-num">۲</span>نمودار ER و روابط</a></li>
+        <li><a href="#constraints"><span class="toc-num">۳</span>محدودیت‌ها و قوانین</a></li>
+        <li><a href="#triggers"><span class="toc-num">۴</span>تریگرها و ویوهای امتیازی</a></li>
+        <li><a href="#setup"><span class="toc-num">۵</span>راهنمای نصب و اجرا</a></li>
+        <li><a href="#queries"><span class="toc-num">۶</span>کوئری‌ها و تست‌ها</a></li>
+        <li><a href="#team"><span class="toc-num">۷</span>تیم و چک‌لیست تحویل</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <span style="color: var(--text-muted); font-weight: 600;">پیوندهای مستندات:</span>
+        <a href="../README.md">README.md</a>
+        <a href="schema.md">docs/schema.md</a>
+        <a href="git-workflow.md">docs/git-workflow.md</a>
+      </div>
+    </aside>
+
+    <main id="main-content">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="hero-eyebrow">دانشگاه اصفهان • پروژه عملی پایگاه داده</div>
+        <h1>سیستم پایگاه داده تعمیرگاه خودرو</h1>
+        <p>
+          مستند تعاملی و آفلاین برای آشنایی با طراحی جداول، محدودیت‌های دامنه و ارجاعی،
+          تریگرهای هوشمند، ویوها، روش اجرا روی <code>PostgreSQL 15+</code> و مجموعه تست‌های پروژه.
+        </p>
+        <div class="meta-grid">
+          <div class="meta-card">
+            <div class="meta-label">استاد درس</div>
+            <div class="meta-value">دکتر تابع الحجه</div>
+          </div>
+          <div class="meta-card">
+            <div class="meta-label">اعضای تیم</div>
+            <div class="meta-value">محمد کریمی • معصومه براتی</div>
+          </div>
+          <div class="meta-card">
+            <div class="meta-label">سیستم مدیریت پایگاه داده</div>
+            <div class="meta-value"><code>PostgreSQL 15+</code></div>
+          </div>
+          <div class="meta-card">
+            <div class="meta-label">فایل‌های تحویلی درس</div>
+            <div class="meta-value"><code>project.sql</code> و <code>tests.sql</code></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 1: Overview -->
+      <section class="section" id="overview">
+        <div class="section-head">
+          <h2><span class="sec-badge">۱</span>معرفی و ساختار فایل‌ها</h2>
+          <span class="pill pill-teal">Idempotent &amp; Standalone</span>
+        </div>
+        <p>
+          این پروژه یک پایگاه داده واقعی برای مدیریت مشتریان، خودروها، قطعات انبار، سفارشات تعمیر،
+          فاکتورها و پرداخت‌ها را پیاده‌سازی می‌کند. هر دو فایل اصلی <code>sql/project.sql</code> و
+          <code>sql/tests.sql</code> کاملاً مستقل هستند و با اجرای مجدد روی یک دیتابیس خالی یا قبلی،
+          ساختار و داده‌های اولیه دقیق مستند درس را بدون خطا بازسازی می‌کنند.
+        </p>
+        <div class="tree" aria-label="ساختار پوشه‌های پروژه">
+Auto_Repair_Shop_Database_System/
+├── .gitignore                 <span class="cm"># نادیده گرفتن فایل‌های موقت، log و dump</span>
+├── README.md                  <span class="cm"># راهنمای سریع راه‌اندازی و تقسیم کار تیمی</span>
+├── پروژه دوم.pdf              <span class="cm"># مستند اصلی مشخصات پروژه</span>
+├── sql/
+│   ├── <span class="hl">project.sql</span>            <span class="cm"># [تحویلی ۱] جداول، محدودیت‌ها، تریگرها، ویوها و Seed Data</span>
+│   └── <span class="hl">tests.sql</span>              <span class="cm"># [تحویلی ۲] کوئری‌های Q1-Q9، تست‌های 10.1-10.12b و 5 تست امتیازی</span>
+├── docs/
+│   ├── schema.md              <span class="cm"># نمودار ER (Mermaid) و فرهنگ داده‌ها</span>
+│   ├── guide.html             <span class="cm"># همین صفحه راهنمای تعاملی (آفلاین)</span>
+│   └── git-workflow.md        <span class="cm"># برنامه گیتهاب و پیام کامیت‌های تیمی</span>
+└── scripts/
+    ├── run.sh                 <span class="cm"># اجرای خودکار روی macOS / Linux</span>
+    └── run.ps1                <span class="cm"># اجرای خودکار روی Windows (PowerShell)</span>
+        </div>
+        <div class="callout warning">
+          <strong>یادآوری مهم تحویل نهایی:</strong> مطابق صفحه ۳ مستند درس، برای ارسال نهایی فقط باید
+          دقیقاً دو فایل <code>sql/project.sql</code> و <code>sql/tests.sql</code> تحویل داده شوند.
+        </div>
+      </section>
+
+      <!-- Section 2: ER Diagram -->
+      <section class="section" id="er-diagram">
+        <div class="section-head">
+          <h2><span class="sec-badge">۲</span>نمودار ER و روابط بین جداول</h2>
+          <span class="pill pill-blue">6 Tables • 5 Foreign Keys</span>
+        </div>
+        <div class="er-wrap">
+          <svg viewBox="0 0 980 510" role="img" aria-label="نمودار موجودیت رابطه برای ۶ جدول سیستم تعمیرگاه خودرو">
+            <defs>
+              <marker id="arrow-many" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+                <path d="M0,1 L10,6 L0,11" fill="none" stroke="var(--svg-line)" stroke-width="1.6"/>
+              </marker>
+            </defs>
+
+            <!-- Relationship lines -->
+            <!-- customer (x:30..255) -> vehicle (x:355..585) -->
+            <line x1="255" y1="120" x2="355" y2="120" stroke="var(--svg-line)" stroke-width="2" marker-end="url(#arrow-many)"/>
+            <rect x="271" y="92" width="68" height="22" rx="5" fill="var(--svg-label-bg)" stroke="var(--svg-label-border)"/>
+            <text x="305" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">1 : N</text>
+            <text x="305" y="138" text-anchor="middle" font-size="10" fill="var(--svg-muted)">RESTRICT</text>
+
+            <!-- vehicle (x:585) -> repair_order (x:695) -->
+            <line x1="585" y1="120" x2="695" y2="120" stroke="var(--svg-line)" stroke-width="2" marker-end="url(#arrow-many)"/>
+            <rect x="606" y="92" width="68" height="22" rx="5" fill="var(--svg-label-bg)" stroke="var(--svg-label-border)"/>
+            <text x="640" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">1 : N</text>
+            <text x="640" y="138" text-anchor="middle" font-size="10" fill="var(--svg-muted)">RESTRICT</text>
+
+            <!-- part (x:355..585, y:305..445) -> repair_order (x:695..945, y:45..265) -->
+            <path d="M585,375 L645,375 L645,215 L695,215" fill="none" stroke="var(--svg-line)" stroke-width="2" marker-end="url(#arrow-many)"/>
+            <rect x="605" y="295" width="72" height="22" rx="5" fill="var(--svg-label-bg)" stroke="var(--svg-label-border)"/>
+            <text x="641" y="310" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">1 : N</text>
+            <text x="641" y="332" text-anchor="middle" font-size="10" fill="var(--svg-muted)">RESTRICT</text>
+
+            <!-- repair_order -> invoice (down) -->
+            <line x1="820" y1="265" x2="820" y2="318" stroke="var(--svg-line)" stroke-width="2"/>
+            <circle cx="820" cy="312" r="5" fill="var(--svg-card)" stroke="var(--svg-line)" stroke-width="1.8"/>
+            <rect x="832" y="280" width="90" height="22" rx="5" fill="var(--svg-label-bg)" stroke="var(--svg-label-border)"/>
+            <text x="877" y="295" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">1 : 0..1</text>
+            <text x="772" y="295" text-anchor="middle" font-size="10" fill="var(--svg-muted)">RESTRICT</text>
+
+            <!-- invoice (left side x:695) -> payment (x:30..255, y:315..465) via bottom path -->
+            <path d="M695,460 L290,460 L290,390 L255,390" fill="none" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrow-many)"/>
+            <rect x="405" y="470" width="160" height="24" rx="5" fill="var(--danger-soft)" stroke="#ef4444"/>
+            <text x="485" y="486" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">1 : N  •  ON DELETE CASCADE</text>
+
+            <!-- Table: customer -->
+            <g transform="translate(30,45)">
+              <rect width="225" height="150" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L215,0 Q225,0 225,10 L225,36 L0,36 Z" fill="var(--svg-header)"/>
+              <text x="112" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="var(--svg-header-text)">customer</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="60" font-weight="700" fill="#2563eb">PK</text><text x="44" y="60">customer_id</text><text x="211" y="60" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="44" y="85">full_name</text><text x="211" y="85" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(120)</text>
+                <text x="44" y="110">phone</text><text x="211" y="110" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(11)</text>
+                <text x="14" y="135" font-weight="700" fill="#0f766e">UK</text><text x="44" y="135">email</text><text x="211" y="135" text-anchor="end" fill="var(--svg-muted)" font-size="11">NULLABLE</text>
+              </g>
+            </g>
+
+            <!-- Table: vehicle -->
+            <g transform="translate(355,45)">
+              <rect width="230" height="200" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L220,0 Q230,0 230,10 L230,36 L0,36 Z" fill="var(--svg-header)"/>
+              <text x="115" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="var(--svg-header-text)">vehicle</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="60" font-weight="700" fill="#2563eb">PK</text><text x="44" y="60">vin</text><text x="216" y="60" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(32)</text>
+                <text x="14" y="85" font-weight="700" fill="#0f766e">UK</text><text x="44" y="85">plate_no</text><text x="216" y="85" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(20)</text>
+                <text x="44" y="110">brand</text><text x="216" y="110" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(60)</text>
+                <text x="44" y="135">model</text><text x="216" y="135" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(60)</text>
+                <text x="44" y="160">model_year</text><text x="216" y="160" text-anchor="end" fill="var(--svg-muted)" font-size="11">1980..2035</text>
+                <text x="14" y="185" font-weight="700" fill="#b45309">FK</text><text x="44" y="185">customer_id</text><text x="216" y="185" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+              </g>
+            </g>
+
+            <!-- Table: repair_order -->
+            <g transform="translate(695,30)">
+              <rect width="250" height="235" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L240,0 Q250,0 250,10 L250,36 L0,36 Z" fill="var(--svg-header)"/>
+              <text x="125" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="var(--svg-header-text)">repair_order</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="59" font-weight="700" fill="#2563eb">PK</text><text x="44" y="59">order_id</text><text x="236" y="59" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="44" y="83">opened_at</text><text x="236" y="83" text-anchor="end" fill="var(--svg-muted)" font-size="11">TIMESTAMP</text>
+                <text x="44" y="107">status</text><text x="236" y="107" text-anchor="end" fill="var(--svg-muted)" font-size="11">OPEN|CLOSED</text>
+                <text x="44" y="131">closed_at</text><text x="236" y="131" text-anchor="end" fill="var(--svg-muted)" font-size="11">TIMESTAMP?</text>
+                <text x="44" y="155">labor_cost</text><text x="236" y="155" text-anchor="end" fill="var(--svg-muted)" font-size="11">NUMERIC(&gt;0)</text>
+                <text x="14" y="179" font-weight="700" fill="#b45309">FK</text><text x="44" y="179">part_id</text><text x="236" y="179" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="44" y="203">part_qty</text><text x="236" y="203" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT(&gt;0)</text>
+                <text x="14" y="226" font-weight="700" fill="#b45309">FK</text><text x="44" y="226">vin</text><text x="236" y="226" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(32)</text>
+              </g>
+            </g>
+
+            <!-- Table: part -->
+            <g transform="translate(355,305)">
+              <rect width="230" height="145" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L220,0 Q230,0 230,10 L230,36 L0,36 Z" fill="#0f766e"/>
+              <text x="115" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">part</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="60" font-weight="700" fill="#2563eb">PK</text><text x="44" y="60">part_id</text><text x="216" y="60" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="14" y="85" font-weight="700" fill="#0f766e">UK</text><text x="44" y="85">name</text><text x="216" y="85" text-anchor="end" fill="var(--svg-muted)" font-size="11">VARCHAR(120)</text>
+                <text x="44" y="110">unit_price</text><text x="216" y="110" text-anchor="end" fill="var(--svg-muted)" font-size="11">NUMERIC(&gt;0)</text>
+                <text x="44" y="134">stock_qty</text><text x="216" y="134" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT(&gt;=0)</text>
+              </g>
+            </g>
+
+            <!-- Table: invoice -->
+            <g transform="translate(695,318)">
+              <rect width="250" height="162" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L240,0 Q250,0 250,10 L250,36 L0,36 Z" fill="#0f766e"/>
+              <text x="125" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">invoice</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="59" font-weight="700" fill="#2563eb">PK</text><text x="44" y="59">invoice_id</text><text x="236" y="59" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="14" y="83" font-weight="700" fill="#b45309">FK</text><text x="44" y="83">order_id (UK)</text><text x="236" y="83" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="44" y="107">issued_at</text><text x="236" y="107" text-anchor="end" fill="var(--svg-muted)" font-size="11">TIMESTAMP</text>
+                <text x="44" y="131">total_amount</text><text x="236" y="131" text-anchor="end" fill="var(--svg-muted)" font-size="11">AUTO</text>
+                <text x="44" y="153">status</text><text x="236" y="153" text-anchor="end" fill="var(--svg-muted)" font-size="10">UNPAID|PARTIAL|PAID</text>
+              </g>
+            </g>
+
+            <!-- Table: payment -->
+            <g transform="translate(30,295)">
+              <rect width="225" height="165" rx="10" fill="var(--svg-card)" stroke="var(--svg-border)" stroke-width="1.5"/>
+              <path d="M0,10 Q0,0 10,0 L215,0 Q225,0 225,10 L225,36 L0,36 Z" fill="#0f766e"/>
+              <text x="112" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">payment</text>
+              <g font-size="12" font-family="monospace" fill="var(--svg-text)">
+                <text x="14" y="59" font-weight="700" fill="#2563eb">PK</text><text x="44" y="59">payment_id</text><text x="211" y="59" text-anchor="end" fill="var(--svg-muted)" font-size="11">INT</text>
+                <text x="14" y="83" font-weight="700" fill="#b45309">FK</text><text x="44" y="83">invoice_id</text><text x="211" y="83" text-anchor="end" fill="var(--svg-muted)" font-size="11">CASCADE</text>
+                <text x="44" y="107">paid_at</text><text x="211" y="107" text-anchor="end" fill="var(--svg-muted)" font-size="11">TIMESTAMP</text>
+                <text x="44" y="131">amount</text><text x="211" y="131" text-anchor="end" fill="var(--svg-muted)" font-size="11">NUMERIC(&gt;0)</text>
+                <text x="44" y="153">method</text><text x="211" y="153" text-anchor="end" fill="var(--svg-muted)" font-size="10">CARD|CASH|TRANSFER</text>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div class="legend">
+          <span><span class="pill pill-blue">PK</span> کلید اصلی</span>
+          <span><span class="pill pill-amber">FK</span> کلید خارجی</span>
+          <span><span class="pill pill-teal">UK</span> کلید یکتا</span>
+          <span><span class="pill pill-red">CASCADE</span> حذف آبشاری پرداخت‌ها با حذف فاکتور</span>
+        </div>
+      </section>
+
+      <!-- Section 3: Constraints -->
+      <section class="section" id="constraints">
+        <div class="section-head">
+          <h2><span class="sec-badge">۳</span>محدودیت‌ها و قوانین پایگاه داده</h2>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="دسته‌بندی محدودیت‌ها">
+          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-domain" id="tab-domain">محدودیت‌های دامنه‌ای (Domain)</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-unique" id="tab-unique">محدودیت‌های یکتایی (Unique)</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-ref" id="tab-ref">محدودیت‌های ارجاعی (Referential)</button>
+        </div>
+
+        <div id="panel-domain" class="tab-panel" role="tabpanel" aria-labelledby="tab-domain">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>جدول / ستون</th>
+                  <th>نام محدودیت</th>
+                  <th>قانون اعمال‌شده</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>customer.phone</code></td><td><code>chk_customer_phone_format</code></td><td>نوع <code>VARCHAR(11)</code>، دقیقاً ۱۱ رقم و شروع با <code>09</code> (رجکس <code>^09[0-9]{9}$</code>)</td></tr>
+                <tr><td><code>vehicle.plate_no</code></td><td><code>chk_vehicle_plate_format</code></td><td>فرمت استاندارد پلاک <code>^IR [0-9]{2}[A-Z][0-9]{3}$</code></td></tr>
+                <tr><td><code>vehicle.model_year</code></td><td><code>chk_vehicle_model_year</code></td><td>سال ساخت بین <code>1980</code> تا <code>2035</code></td></tr>
+                <tr><td><code>part.unit_price</code></td><td><code>chk_part_unit_price_pos</code></td><td>بزرگ‌تر از صفر (<code>&gt; 0</code>)</td></tr>
+                <tr><td><code>part.stock_qty</code></td><td><code>chk_part_stock_qty_nonneg</code></td><td>بزرگ‌تر یا مساوی صفر (<code>&gt;= 0</code>)</td></tr>
+                <tr><td><code>repair_order.labor_cost</code></td><td><code>chk_repair_order_labor_cost_pos</code></td><td>هزینه اجرت اکیداً بزرگ‌تر از صفر (<code>&gt; 0</code>)</td></tr>
+                <tr><td><code>repair_order.part_qty</code></td><td><code>chk_repair_order_part_qty_pos</code></td><td>تعداد قطعه مصرفی اکیداً بزرگ‌تر از صفر (<code>&gt; 0</code>)</td></tr>
+                <tr><td><code>repair_order.status</code></td><td><code>chk_repair_order_status</code></td><td>فقط مقادیر <code>'OPEN'</code> یا <code>'CLOSED'</code></td></tr>
+                <tr><td><code>repair_order.closed_at</code></td><td><code>chk_repair_order_closed_at</code></td><td>اگر <code>OPEN</code> باشد باید <code>NULL</code>؛ اگر <code>CLOSED</code> باشد باید غیر <code>NULL</code> و <code>&gt;= opened_at</code></td></tr>
+                <tr><td><code>invoice.status</code></td><td><code>chk_invoice_status</code></td><td>فقط <code>'UNPAID'</code>، <code>'PARTIAL'</code> یا <code>'PAID'</code></td></tr>
+                <tr><td><code>payment.amount</code></td><td><code>chk_payment_amount_pos</code></td><td>مبلغ پرداختی اکیداً بزرگ‌تر از صفر (<code>&gt; 0</code>)</td></tr>
+                <tr><td><code>payment.method</code></td><td><code>chk_payment_method</code></td><td>فقط <code>'CARD'</code>، <code>'CASH'</code> یا <code>'TRANSFER'</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-unique" class="tab-panel" role="tabpanel" aria-labelledby="tab-unique" hidden>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>جدول / ستون</th>
+                  <th>نام محدودیت یا ایندکس</th>
+                  <th>توضیح</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>vehicle.plate_no</code></td><td><code>uq_vehicle_plate_no</code></td><td>هر پلاک خودرو در کل سیستم یکتا است.</td></tr>
+                <tr><td><code>customer.email</code></td><td><code>uq_customer_email_not_null</code></td><td>ایندکس یکتای جزئی روی <code>lower(email) WHERE email IS NOT NULL</code> (چند <code>NULL</code> مجاز است و حروف بزرگ/کوچک فرقی ندارند).</td></tr>
+                <tr><td><code>part.name</code></td><td><code>uq_part_name</code></td><td>نام قطعات در انبار یکتا است.</td></tr>
+                <tr><td><code>invoice.order_id</code></td><td><code>uq_invoice_order_id</code></td><td>هر سفارش تعمیر حداکثر یک فاکتور دارد (رابطه یک‌به‌یک).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-ref" class="tab-panel" role="tabpanel" aria-labelledby="tab-ref" hidden>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>کلید خارجی</th>
+                  <th>نام محدودیت</th>
+                  <th><code>ON DELETE</code></th>
+                  <th><code>ON UPDATE</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>vehicle.customer_id → customer</code></td><td><code>fk_vehicle_customer</code></td><td><span class="pill pill-amber">RESTRICT</span></td><td><code>CASCADE</code></td></tr>
+                <tr><td><code>repair_order.vin → vehicle</code></td><td><code>fk_repair_order_vehicle</code></td><td><span class="pill pill-amber">RESTRICT</span></td><td><code>CASCADE</code></td></tr>
+                <tr><td><code>repair_order.part_id → part</code></td><td><code>fk_repair_order_part</code></td><td><span class="pill pill-amber">RESTRICT</span></td><td><code>CASCADE</code></td></tr>
+                <tr><td><code>invoice.order_id → repair_order</code></td><td><code>fk_invoice_order</code></td><td><span class="pill pill-amber">RESTRICT</span></td><td><code>CASCADE</code></td></tr>
+                <tr><td><code>payment.invoice_id → invoice</code></td><td><code>fk_payment_invoice</code></td><td><span class="pill pill-red">CASCADE</span></td><td><code>CASCADE</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Triggers & Views -->
+      <section class="section" id="triggers">
+        <div class="section-head">
+          <h2><span class="sec-badge">۴</span>تریگرها و ویوهای امتیازی</h2>
+          <span class="pill pill-green">5 Triggers • 2 Views</span>
+        </div>
+
+        <div class="cards-grid">
+          <div class="card">
+            <h4><code>trg_manage_part_stock</code> <span class="pill pill-blue">repair_order</span></h4>
+            <p>در <code>INSERT</code> موجودی را قفل و کسر می‌کند؛ در کمبود خطای <code>check_violation</code> می‌دهد؛ در <code>UPDATE</code> با قفل مرتب‌شده از <code>deadlock</code> جلوگیری می‌کند؛ در <code>DELETE</code> موجودی را به انبار بازمی‌گرداند.</p>
+          </div>
+          <div class="card">
+            <h4><code>trg_invoice_before_insert</code> <span class="pill pill-blue">invoice</span></h4>
+            <p>هر مقدار دستی برای مبلغ کل را نادیده گرفته و خودکار با فرمول <code>labor_cost + (part_qty * unit_price)</code> محاسبه می‌کند و وضعیت اولیه را روی <code>UNPAID</code> می‌گذارد.</p>
+          </div>
+          <div class="card">
+            <h4><code>trg_invoice_block_manual_total_update</code> <span class="pill pill-red">invoice</span></h4>
+            <p>هرگونه تلاش برای <code>UPDATE</code> دستی روی ستون <code>total_amount</code> را با خطای <code>check_violation</code> متوقف می‌کند.</p>
+          </div>
+          <div class="card">
+            <h4><code>trg_payment_validate</code> <span class="pill pill-amber">payment</span></h4>
+            <p>ردیف فاکتور را قفل می‌کند (مرتب‌شده هنگام انتقال پرداخت بین دو فاکتور)، پرداخت جدید روی فاکتور <code>PAID</code> را ممنوع می‌کند و از بیش‌پرداخت (<code>overpayment</code>) جلوگیری می‌کند.</p>
+          </div>
+          <div class="card">
+            <h4><code>trg_payment_sync_invoice_status</code> <span class="pill pill-green">payment</span></h4>
+            <p>پس از هر <code>INSERT/UPDATE/DELETE</code>، وضعیت فاکتور را بر اساس جمع پرداخت‌ها روی <code>UNPAID</code>، <code>PARTIAL</code> یا <code>PAID</code> همگام می‌کند و در <code>ON DELETE CASCADE</code> بدون خطا عبور می‌کند.</p>
+          </div>
+          <div class="card">
+            <h4>ویوهای کاربردی <span class="pill pill-teal">VIEW</span></h4>
+            <p><code>InvoiceSummary</code> (مطابق نام دقیق PDF: مشتری، پلاک، مبلغ کل، پرداختی، مانده و وضعیت) و <code>v_critical_parts</code> (قطعات با موجودی کمتر از ۳).</p>
+          </div>
+        </div>
+
+        <h3>تغییر موجودی انبار پس از درج ۱۰ سفارش تعمیر (Seed Data)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>part_id</code></th>
+                <th>نام قطعه</th>
+                <th>موجودی اولیه (PDF جدول ۳)</th>
+                <th>مصرف‌شده</th>
+                <th>موجودی نهایی</th>
+                <th>وضعیت</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>Brake Pad Set</td><td>5</td><td>1</td><td>4</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>2</td><td>Oil Filter</td><td>10</td><td>3</td><td>7</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>3</td><td>AC Gas Can</td><td>3</td><td>1</td><td><strong>2</strong></td><td><span class="pill pill-red">بحرانی (&lt;3)</span></td></tr>
+              <tr><td>4</td><td>Spark Plug</td><td>20</td><td>4</td><td>16</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>5</td><td>Car Battery</td><td>4</td><td>1</td><td>3</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>6</td><td>Air Filter</td><td>15</td><td>1</td><td>14</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>7</td><td>Cabin Filter</td><td>8</td><td>1</td><td>7</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>8</td><td>Wiper Blade</td><td>25</td><td>2</td><td>23</td><td><span class="pill pill-green">عادی</span></td></tr>
+              <tr><td>9</td><td>Timing Belt</td><td>2</td><td>0</td><td><strong>2</strong></td><td><span class="pill pill-red">بحرانی • راکد</span></td></tr>
+              <tr><td>10</td><td>Fuel Pump</td><td>5</td><td>0</td><td>5</td><td><span class="pill pill-amber">راکد (بدون مصرف)</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>خلاصه فاکتورها و پرداخت‌ها (<code>InvoiceSummary</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>فاکتور</th>
+                <th>سفارش</th>
+                <th>مشتری</th>
+                <th>محاسبه</th>
+                <th>مبلغ کل</th>
+                <th>پرداخت‌شده</th>
+                <th>مانده</th>
+                <th>وضعیت</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>1</td><td>Ali Ahmadi</td><td><code>50 + (1×12)</code></td><td>62.00</td><td>62.00</td><td>0.00</td><td><span class="pill pill-green">PAID</span></td></tr>
+              <tr><td>2</td><td>3</td><td>Reza Karimi</td><td><code>80 + (4×15)</code></td><td>140.00</td><td>100.00</td><td>40.00</td><td><span class="pill pill-amber">PARTIAL</span></td></tr>
+              <tr><td>3</td><td>4</td><td>Hassan Nouri</td><td><code>30 + (1×120)</code></td><td>150.00</td><td>0.00</td><td>150.00</td><td><span class="pill pill-red">UNPAID</span></td></tr>
+              <tr><td>4</td><td>6</td><td>Nima Ahmadi</td><td><code>60 + (1×12)</code></td><td>72.00</td><td>72.00</td><td>0.00</td><td><span class="pill pill-green">PAID</span></td></tr>
+              <tr><td>5</td><td>7</td><td>Nima Ahmadi</td><td><code>15 + (2×10)</code></td><td>35.00</td><td>35.00</td><td>0.00</td><td><span class="pill pill-green">PAID</span></td></tr>
+              <tr><td>6</td><td>8</td><td>Nima Ahmadi</td><td><code>20 + (1×22)</code></td><td>42.00</td><td>42.00</td><td>0.00</td><td><span class="pill pill-green">PAID</span></td></tr>
+              <tr><td>7</td><td>9</td><td>Fatemeh Rahimi</td><td><code>45 + (1×25)</code></td><td>70.00</td><td>70.00</td><td>0.00</td><td><span class="pill pill-green">PAID</span></td></tr>
+              <tr><td>8</td><td>10</td><td>Soheil Rahimi</td><td><code>55 + (1×12)</code></td><td>67.00</td><td>40.00</td><td>27.00</td><td><span class="pill pill-amber">PARTIAL</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 5: Setup & Run -->
+      <section class="section" id="setup">
+        <div class="section-head">
+          <h2><span class="sec-badge">۵</span>راهنمای نصب و اجرا</h2>
+        </div>
+
+        <h3>روش ۱: اجرای مستقیم با <code>psql</code></h3>
+        <div class="code-block">
+          <div class="code-head">
+            <span>bash — psql</span>
+            <button class="copy-btn" type="button">کپی</button>
+          </div>
+<pre>createdb -U postgres auto_repair_shop
+psql -U postgres -d auto_repair_shop -v ON_ERROR_STOP=1 -f sql/project.sql
+psql -U postgres -d auto_repair_shop -v ON_ERROR_STOP=1 -f sql/tests.sql</pre>
+        </div>
+
+        <h3>روش ۲: اسکریپت خودکار در <code>macOS / Linux</code></h3>
+        <div class="code-block">
+          <div class="code-head">
+            <span>bash — run.sh</span>
+            <button class="copy-btn" type="button">کپی</button>
+          </div>
+<pre>chmod +x scripts/run.sh
+./scripts/run.sh
+# با متغیرهای دلخواه:
+DB_NAME=auto_repair_shop DB_USER=postgres DB_PORT=5432 ./scripts/run.sh</pre>
+        </div>
+
+        <h3>روش ۳: اسکریپت خودکار در <code>Windows (PowerShell)</code></h3>
+        <div class="code-block">
+          <div class="code-head">
+            <span>powershell — run.ps1</span>
+            <button class="copy-btn" type="button">کپی</button>
+          </div>
+<pre>createdb -U postgres auto_repair_shop
+.\scripts\run.ps1 -Database auto_repair_shop -User postgres</pre>
+        </div>
+
+        <h3>روش ۴: اجرای سریع با <code>Docker</code></h3>
+        <div class="code-block">
+          <div class="code-head">
+            <span>bash — docker</span>
+            <button class="copy-btn" type="button">کپی</button>
+          </div>
+<pre>docker run --name auto-repair-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=auto_repair_shop -p 5432:5432 -d postgres:16
+psql "postgresql://postgres:postgres@localhost:5432/auto_repair_shop" -v ON_ERROR_STOP=1 -f sql/project.sql
+psql "postgresql://postgres:postgres@localhost:5432/auto_repair_shop" -v ON_ERROR_STOP=1 -f sql/tests.sql</pre>
+        </div>
+
+        <div class="callout">
+          <strong>نکته درباره <code>pgAdmin 4</code> / <code>DBeaver</code>:</strong> فایل <code>sql/project.sql</code>
+          مستقیماً در هر ابزار گرافیکی اجرا می‌شود. در <code>sql/tests.sql</code> از دستور <code>\echo</code>
+          (مخصوص <code>psql</code>) برای چاپ تیتر بخش‌ها استفاده شده؛ بنابراین بهتر است <code>tests.sql</code>
+          را از طریق <code>psql</code> (یا ترمینال/PSQL Tool داخل pgAdmin) اجرا کنید.
+        </div>
+      </section>
+
+      <!-- Section 6: Queries & Tests -->
+      <section class="section" id="queries">
+        <div class="section-head">
+          <h2><span class="sec-badge">۶</span>کوئری‌های الزامی (Q1–Q10) و ۵ تست امتیازی</h2>
+          <button id="toggle-all-acc" class="btn" type="button">باز کردن همه</button>
+        </div>
+
+        <div class="callout warning">
+          <strong>نکته تطابق در <code>Q3</code> (پرمصرف‌ترین قطعه):</strong> بر اساس <code>SUM(part_qty)</code>
+          (متن تصویری صفحه ۶ مستند)، قطعه <strong><code>Spark Plug</code></strong> با <strong>۴ عدد</strong> در رتبه اول است؛
+          اگر معیار تعداد سفارش (<code>COUNT(*)</code>) باشد، <strong><code>Oil Filter</code></strong> با <strong>۳ سفارش</strong>
+          (مجموع ۳ عدد) بیشترین تکرار را دارد.
+        </div>
+
+        <h3>بخش الف: کوئری‌های تحلیلی (Q1–Q9)</h3>
+        <div class="accordion-list">
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q1</span> تاریخچه تعمیرات مشتری «Ali Ahmadi»</span></summary>
+            <div class="acc-body">نمایش نام مشتری، پلاک خودرو، تاریخ باز شدن سفارش و هزینه اجرت.<br><strong>خروجی مورد انتظار:</strong> ۱ ردیف — <code>Ali Ahmadi | IR 11A111 | 2024-01-01 | 50.00</code></div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q2</span> مجموع درآمد قطعی تعمیرگاه</span></summary>
+            <div class="acc-body">مجموع <code>payment.amount</code> برای فاکتورهای <code>PAID</code>.<br><strong>خروجی مورد انتظار:</strong> <code>281.00</code> (<code>62 + 72 + 35 + 42 + 70</code>)</div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q3</span> پرمصرف‌ترین قطعه</span></summary>
+            <div class="acc-body">یافتن بیشترین <code>SUM(part_qty)</code> با استفاده از <code>FETCH FIRST 1 ROWS WITH TIES</code>.<br><strong>خروجی مورد انتظار:</strong> <code>Spark Plug | total_qty_used = 4 | order_count = 1</code></div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q4</span> لیست بدهکاران و مانده بدهی</span></summary>
+            <div class="acc-body">نام و شماره تماس مشتریان دارای فاکتور <code>UNPAID</code> یا <code>PARTIAL</code>.<br><strong>خروجی مورد انتظار:</strong> Hassan Nouri (<code>150.00</code>)، Reza Karimi (<code>40.00</code>)، Soheil Rahimi (<code>27.00</code>)</div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q5</span> خودروهای بدون خرابی</span></summary>
+            <div class="acc-body">خودروهایی که هیچ سفارشی در <code>repair_order</code> ندارند.<br><strong>خروجی مورد انتظار:</strong> <code>Honda Civic (VIN009)</code> و <code>Benz C200 (VIN010)</code></div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q6</span> گزارش هزینه کل خودروی BMW 320i</span></summary>
+            <div class="acc-body">جمع <code>labor_cost + (part_qty * unit_price)</code> با فیلتر مستقیم <code>v.brand = 'BMW' AND v.model = '320i'</code>.<br><strong>خروجی مورد انتظار:</strong> <code>149.00</code> (<code>72 + 35 + 42</code>)</div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q7</span> مشتریان وفادار (VIP)</span></summary>
+            <div class="acc-body">مشتریانی با بیش از ۲ سفارش تعمیر (<code>HAVING COUNT(ro.order_id) &gt; 2</code>).<br><strong>خروجی مورد انتظار:</strong> <code>Nima Ahmadi | 09126666666 | 3</code></div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q8</span> میانگین اجرت تعمیرات CLOSED</span></summary>
+            <div class="acc-body">محاسبه <code>AVG(labor_cost)</code> در سفارشات بسته‌شده.<br><strong>خروجی مورد انتظار:</strong> <code>44.38</code> گردشده (دقیق: <code>355 / 8 = 44.375</code>)</div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-blue">Q9</span> موجودی‌های راکد</span></summary>
+            <div class="acc-body">قطعاتی که در هیچ سفارشی استفاده نشده‌اند.<br><strong>خروجی مورد انتظار:</strong> <code>Timing Belt</code> و <code>Fuel Pump</code></div>
+          </details>
+        </div>
+
+        <h3>بخش ب و ج: تست محدودیت‌ها (10.1–10.12b) و سناریوهای امتیازی (Bonus 1–5b)</h3>
+        <div class="accordion-list">
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-red">FAIL EXPECTED</span> تست‌های 10.1 تا 10.9 و 10.12a/b</span></summary>
+            <div class="acc-body">
+              <ul style="margin:0; padding-inline-start:1.25rem;">
+                <li><strong>10.1:</strong> شماره تلفن بدون پیش‌شماره <code>09</code> → <code>check_violation</code></li>
+                <li><strong>10.2:</strong> مبلغ پرداخت منفی → <code>check_violation</code></li>
+                <li><strong>10.3:</strong> تغییر وضعیت سفارش به <code>PENDING</code> → <code>chk_repair_order_status</code></li>
+                <li><strong>10.4:</strong> سفارش <code>OPEN</code> با <code>closed_at</code> غیر <code>NULL</code> → <code>check_violation</code></li>
+                <li><strong>10.5:</strong> پلاک با فرمت نامعتبر <code>TEH-1234</code> → <code>check_violation</code></li>
+                <li><strong>10.6:</strong> ایمیل تکراری بدون حساسیت به حروف بزرگ/کوچک (<code>ALI@example.com</code>) → <code>unique_violation</code></li>
+                <li><strong>10.7:</strong> صدور دومین فاکتور برای <code>order_id = 1</code> → <code>unique_violation</code></li>
+                <li><strong>10.8 و 10.9:</strong> حذف مشتری یا قطعه دارای ارجاع → <code>restrict_violation</code></li>
+                <li><strong>10.12a و 10.12b:</strong> سفارش <code>CLOSED</code> با <code>closed_at IS NULL</code> یا <code>closed_at &lt; opened_at</code> → <code>chk_repair_order_closed_at</code></li>
+              </ul>
+            </div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-green">PASS</span> تست‌های 10.10 و 10.11 (داخل <code>ROLLBACK</code>)</span></summary>
+            <div class="acc-body">
+              <strong>10.10:</strong> حذف فاکتور ۱ باعث حذف آبشاری پرداخت وابسته به آن می‌شود (<code>ON DELETE CASCADE</code>).<br>
+              <strong>10.11:</strong> درج هم‌زمان دو مشتری با ایمیل <code>NULL</code> بدون خطا انجام می‌شود.
+            </div>
+          </details>
+          <details class="acc">
+            <summary><span class="acc-title"><span class="pill pill-teal">BONUS 1–5b</span> ۵ سناریوی امتیازی تریگرها</span></summary>
+            <div class="acc-body">
+              <ul style="margin:0; padding-inline-start:1.25rem;">
+                <li><strong>Bonus 1 (FAIL EXPECTED):</strong> ثبت سفارش با <code>part_qty = 5</code> برای <code>AC Gas Can</code> (موجودی <code>2</code>) رد می‌شود.</li>
+                <li><strong>Bonus 2 (PASS):</strong> ثبت سفارش معتبر موجودی <code>Fuel Pump</code> را از <code>5 → 3</code> کم و حذف آن دوباره به <code>5</code> برمی‌گرداند.</li>
+                <li><strong>Bonus 3 (FAIL EXPECTED):</strong> <code>UPDATE</code> دستی <code>invoice.total_amount</code> مسدود می‌شود.</li>
+                <li><strong>Bonus 4 (PASS):</strong> پرداخت جزئی (<code>50</code> از <code>150</code>) وضعیت فاکتور ۳ را از <code>UNPAID → PARTIAL</code> و پرداخت باقیمانده به <code>PAID</code> تغییر می‌دهد.</li>
+                <li><strong>Bonus 5 و 5b (FAIL EXPECTED):</strong> پرداخت بیش از مانده بدهی فاکتور ۲ و پرداخت جدید روی فاکتور ۱ (<code>PAID</code>) رد می‌شوند.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Section 7: Team & Checklist -->
+      <section class="section" id="team">
+        <div class="section-head">
+          <h2><span class="sec-badge">۷</span>تیم پروژه و چک‌لیست تحویل نهایی</h2>
+        </div>
+
+        <div class="team-grid">
+          <div class="team-card">
+            <p class="team-name">محمد کریمی</p>
+            <div class="team-role">Mohammad Karimi • Schema, Views &amp; Docs</div>
+            <ul>
+              <li>راه‌اندازی مخزن و <code>.gitignore</code></li>
+              <li>طراحی جداول، کلیدها، محدودیت‌ها، ایندکس‌ها و ویوها (<code>InvoiceSummary</code>، <code>v_critical_parts</code>)</li>
+              <li>مستند <code>docs/schema.md</code>، صفحه <code>docs/guide.html</code> و <code>docs/git-workflow.md</code></li>
+            </ul>
+          </div>
+          <div class="team-card">
+            <p class="team-name">معصومه براتی</p>
+            <div class="team-role">Masoumeh Barati • Triggers, Seed &amp; Tests</div>
+            <ul>
+              <li>پیاده‌سازی ۵ تریگر امتیازی و درج داده‌های اولیه و بازنشانی <code>sequence</code>ها</li>
+              <li>مجموعه تست <code>sql/tests.sql</code> (<code>Q1–Q10</code> و <code>Bonus 1–5b</code>)</li>
+              <li>اسکریپت‌های <code>scripts/run.sh</code> و <code>scripts/run.ps1</code> و نهایی‌سازی <code>README.md</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>چک‌لیست پیش از تحویل نهایی درس</h3>
+        <div style="display:flex; justify-content:space-between; font-size:0.84rem; color:var(--text-muted);">
+          <span>پیشرفت آماده‌سازی</span>
+          <span id="checklist-status">0 از 6 مورد</span>
+        </div>
+        <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="checklist-fill"></div></div>
+        <ul class="checklist" id="checklist">
+          <li><label><input type="checkbox" data-id="c1"><span>فایل <code>sql/project.sql</code> دو بار متوالی بدون خطا با <code>ON_ERROR_STOP=1</code> اجرا شد.</span></label></li>
+          <li><label><input type="checkbox" data-id="c2"><span>فایل <code>sql/tests.sql</code> تمام کوئری‌های <code>Q1–Q9</code>، تست‌های <code>10.1–10.12b</code> و <code>Bonus 1–5b</code> را با موفقیت پاس کرد.</span></label></li>
+          <li><label><input type="checkbox" data-id="c3"><span>شمارش نهایی ردیف‌ها دقیقاً مطابق مستند است (<code>10/10/10/10/8/7</code>).</span></label></li>
+          <li><label><input type="checkbox" data-id="c4"><span>ویو <code>InvoiceSummary</code> و <code>v_critical_parts</code> خروجی صحیح برمی‌گردانند.</span></label></li>
+          <li><label><input type="checkbox" data-id="c5"><span>همه شاخه‌ها طبق <code>docs/git-workflow.md</code> در شاخه <code>main</code> گیتهاب ادغام شده‌اند.</span></label></li>
+          <li><label><input type="checkbox" data-id="c6"><span>برای تحویل نهایی درس دقیقاً دو فایل <code>sql/project.sql</code> و <code>sql/tests.sql</code> آماده ارسال هستند.</span></label></li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    پروژه عملی پایگاه داده — دانشگاه اصفهان • محمد کریمی و معصومه براتی • <code>PostgreSQL 15+</code>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const themeLabel = document.getElementById('theme-label');
+
+      function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        const isDark = theme === 'dark';
+        themeIcon.textContent = isDark ? '☀️' : '🌙';
+        themeLabel.textContent = isDark ? 'حالت روشن' : 'حالت تاریک';
+      }
+
+      const savedTheme = localStorage.getItem('ars-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        applyTheme(savedTheme);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        applyTheme('dark');
+      }
+
+      themeBtn.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        localStorage.setItem('ars-theme', next);
+      });
+
+      // Accessible Tabs
+      const tabs = document.querySelectorAll('[role="tab"]');
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            const panel = document.getElementById(t.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !active;
+          });
+        });
+      });
+
+      // Copy buttons
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const pre = btn.closest('.code-block').querySelector('pre');
+          const text = pre ? pre.textContent : '';
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          const orig = btn.textContent;
+          btn.textContent = 'کپی شد ✓';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('copied');
+          }, 1600);
+        });
+      });
+
+      // Expand/collapse all accordions
+      const toggleAllBtn = document.getElementById('toggle-all-acc');
+      const accordions = document.querySelectorAll('details.acc');
+      if (toggleAllBtn) {
+        toggleAllBtn.addEventListener('click', () => {
+          const allOpen = Array.from(accordions).every((d) => d.open);
+          accordions.forEach((d) => { d.open = !allOpen; });
+          toggleAllBtn.textContent = allOpen ? 'باز کردن همه' : 'بستن همه';
+        });
+      }
+
+      // Checklist persistence
+      const boxes = document.querySelectorAll('#checklist input[type="checkbox"]');
+      const fill = document.getElementById('checklist-fill');
+      const status = document.getElementById('checklist-status');
+
+      function updateProgress() {
+        const done = Array.from(boxes).filter((b) => b.checked).length;
+        const total = boxes.length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        fill.style.width = pct + '%';
+        status.textContent = done + ' از ' + total + ' مورد';
+      }
+
+      boxes.forEach((box) => {
+        const key = 'ars-check-' + box.dataset.id;
+        if (localStorage.getItem(key) === '1') box.checked = true;
+        box.addEventListener('change', () => {
+          localStorage.setItem(key, box.checked ? '1' : '0');
+          updateProgress();
+        });
+      });
+      updateProgress();
+
+      // Active TOC highlighting
+      const tocLinks = document.querySelectorAll('#toc-list a');
+      const sections = Array.from(document.querySelectorAll('main section[id]'));
+      if ('IntersectionObserver' in window && sections.length) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              tocLinks.forEach((a) => {
+                a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id);
+              });
+            }
+          });
+        }, { rootMargin: '-20% 0px -65% 0px' });
+        sections.forEach((s) => io.observe(s));
+      }
+    })();
+  </script>
+</body>
+</html>
