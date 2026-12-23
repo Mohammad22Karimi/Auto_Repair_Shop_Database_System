@@ -167,6 +167,359 @@ CREATE INDEX idx_repair_order_part_id  ON repair_order (part_id);
 CREATE INDEX idx_payment_invoice_id    ON payment (invoice_id);
 
 -- -----------------------------------------------------------------------------
+-- 3. Bonus Trigger Functions & Triggers
+-- -----------------------------------------------------------------------------
+
+-- 3.1 Stock Management Trigger on Repair_Order (INSERT / UPDATE / DELETE)
+--   - INSERT: lock part row, block if stock_qty < part_qty, deduct part_qty.
+--   - UPDATE: adjust stock cleanly whether part_id changes or only part_qty.
+--   - DELETE: restore part_qty back to inventory.
+CREATE OR REPLACE FUNCTION fn_manage_part_stock()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_available INTEGER;
+    v_delta     INTEGER;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        -- Let CHECK (part_qty > 0) raise the domain constraint error cleanly.
+        IF NEW.part_qty <= 0 THEN
+            RETURN NEW;
+        END IF;
+
+        SELECT stock_qty
+          INTO v_available
+          FROM part
+         WHERE part_id = NEW.part_id
+         FOR UPDATE;
+
+        -- Let FK constraint report missing part_id if not found.
+        IF NOT FOUND THEN
+            RETURN NEW;
+        END IF;
+
+        IF v_available < NEW.part_qty THEN
+            RAISE EXCEPTION
+                'Insufficient stock for part_id %: available %, requested %.',
+                NEW.part_id, v_available, NEW.part_qty
+                USING ERRCODE = 'check_violation';
+        END IF;
+
+        UPDATE part
+           SET stock_qty = stock_qty - NEW.part_qty
+         WHERE part_id = NEW.part_id;
+
+        RETURN NEW;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF NEW.part_qty <= 0 THEN
+            RETURN NEW;
+        END IF;
+
+        IF NEW.part_id = OLD.part_id AND NEW.part_qty = OLD.part_qty THEN
+            RETURN NEW;
+        END IF;
+
+        IF NEW.part_id = OLD.part_id THEN
+            v_delta := NEW.part_qty - OLD.part_qty;
+
+            SELECT stock_qty
+              INTO v_available
+              FROM part
+             WHERE part_id = NEW.part_id
+             FOR UPDATE;
+
+            IF NOT FOUND THEN
+                RETURN NEW;
+            END IF;
+
+            IF v_delta > 0 AND v_available < v_delta THEN
+                RAISE EXCEPTION
+                    'Insufficient stock for part_id %: available %, additional requested %.',
+                    NEW.part_id, v_available, v_delta
+                    USING ERRCODE = 'check_violation';
+            END IF;
+
+            UPDATE part
+               SET stock_qty = stock_qty - v_delta
+             WHERE part_id = NEW.part_id;
+        ELSE
+            -- Lock both part rows in consistent PK order to avoid deadlocks.
+            PERFORM 1
+              FROM part
+             WHERE part_id IN (OLD.part_id, NEW.part_id)
+             ORDER BY part_id
+             FOR UPDATE;
+
+            -- Restore OLD part quantity.
+            UPDATE part
+               SET stock_qty = stock_qty + OLD.part_qty
+             WHERE part_id = OLD.part_id;
+
+            -- Verify & deduct NEW part quantity.
+            SELECT stock_qty
+              INTO v_available
+              FROM part
+             WHERE part_id = NEW.part_id;
+
+            IF NOT FOUND THEN
+                RETURN NEW;
+            END IF;
+
+            IF v_available < NEW.part_qty THEN
+                RAISE EXCEPTION
+                    'Insufficient stock for new part_id %: available %, requested %.',
+                    NEW.part_id, v_available, NEW.part_qty
+                    USING ERRCODE = 'check_violation';
+            END IF;
+
+            UPDATE part
+               SET stock_qty = stock_qty - NEW.part_qty
+             WHERE part_id = NEW.part_id;
+        END IF;
+
+        RETURN NEW;
+
+    ELSIF TG_OP = 'DELETE' THEN
+        SELECT stock_qty
+          INTO v_available
+          FROM part
+         WHERE part_id = OLD.part_id
+         FOR UPDATE;
+
+        IF FOUND THEN
+            UPDATE part
+               SET stock_qty = stock_qty + OLD.part_qty
+             WHERE part_id = OLD.part_id;
+        END IF;
+
+        RETURN OLD;
+    END IF;
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_manage_part_stock
+    BEFORE INSERT OR UPDATE OF part_id, part_qty OR DELETE
+    ON repair_order
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_manage_part_stock();
+
+-- 3.2 Invoice Auto-Calculation on INSERT (ignores any manually supplied total)
+CREATE OR REPLACE FUNCTION fn_invoice_before_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_total NUMERIC(12, 2);
+BEGIN
+    SELECT (ro.labor_cost + (ro.part_qty * p.unit_price))::NUMERIC(12, 2)
+      INTO v_total
+      FROM repair_order ro
+      JOIN part p ON p.part_id = ro.part_id
+     WHERE ro.order_id = NEW.order_id;
+
+    -- Let FK constraint report missing order_id if not found.
+    IF NOT FOUND THEN
+        RETURN NEW;
+    END IF;
+
+    NEW.total_amount := v_total;
+    -- Newly issued invoice has no payments yet, so status starts as UNPAID.
+    NEW.status := 'UNPAID';
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_invoice_before_insert
+    BEFORE INSERT
+    ON invoice
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_invoice_before_insert();
+
+-- 3.3 Block Manual UPDATE of Invoice.total_amount
+CREATE OR REPLACE FUNCTION fn_invoice_block_manual_total_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.total_amount IS DISTINCT FROM OLD.total_amount THEN
+        RAISE EXCEPTION
+            'Manual UPDATE of invoice.total_amount is forbidden (invoice_id %, order_id %).',
+            OLD.invoice_id, OLD.order_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_invoice_block_manual_total_update
+    BEFORE UPDATE OF total_amount
+    ON invoice
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_invoice_block_manual_total_update();
+
+-- 3.4 Payment Validation Trigger (BEFORE INSERT / UPDATE)
+--   - Blocks payments on invoices that are already PAID.
+--   - Blocks payments that push cumulative total above invoice.total_amount.
+CREATE OR REPLACE FUNCTION fn_payment_validate()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_total_amount  NUMERIC(12, 2);
+    v_status        VARCHAR(10);
+    v_existing_paid NUMERIC(12, 2);
+BEGIN
+    -- Let CHECK (amount > 0) raise the domain constraint error cleanly.
+    IF NEW.amount <= 0 THEN
+        RETURN NEW;
+    END IF;
+
+    -- Lock both invoice rows in ascending PK order when moving a payment
+    -- between invoices to prevent deadlocks.
+    IF TG_OP = 'UPDATE' AND NEW.invoice_id IS DISTINCT FROM OLD.invoice_id THEN
+        PERFORM 1
+          FROM invoice
+         WHERE invoice_id IN (OLD.invoice_id, NEW.invoice_id)
+         ORDER BY invoice_id
+         FOR UPDATE;
+    END IF;
+
+    SELECT total_amount, status
+      INTO v_total_amount, v_status
+      FROM invoice
+     WHERE invoice_id = NEW.invoice_id
+     FOR UPDATE;
+
+    -- Let FK constraint report missing invoice_id if not found.
+    IF NOT FOUND THEN
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'INSERT' THEN
+        IF v_status = 'PAID' THEN
+            RAISE EXCEPTION
+                'Cannot add payment: invoice % is already PAID.',
+                NEW.invoice_id
+                USING ERRCODE = 'check_violation';
+        END IF;
+
+        SELECT COALESCE(SUM(amount), 0)::NUMERIC(12, 2)
+          INTO v_existing_paid
+          FROM payment
+         WHERE invoice_id = NEW.invoice_id;
+
+        IF v_existing_paid + NEW.amount > v_total_amount THEN
+            RAISE EXCEPTION
+                'Overpayment rejected for invoice %: attempted %, remaining balance %.',
+                NEW.invoice_id, NEW.amount, (v_total_amount - v_existing_paid)
+                USING ERRCODE = 'check_violation';
+        END IF;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF NEW.invoice_id IS DISTINCT FROM OLD.invoice_id AND v_status = 'PAID' THEN
+            RAISE EXCEPTION
+                'Cannot move payment to invoice %: invoice is already PAID.',
+                NEW.invoice_id
+                USING ERRCODE = 'check_violation';
+        END IF;
+
+        SELECT COALESCE(SUM(amount), 0)::NUMERIC(12, 2)
+          INTO v_existing_paid
+          FROM payment
+         WHERE invoice_id = NEW.invoice_id
+           AND payment_id <> OLD.payment_id;
+
+        IF v_existing_paid + NEW.amount > v_total_amount THEN
+            RAISE EXCEPTION
+                'Updated payment rejected for invoice %: attempted %, remaining balance %.',
+                NEW.invoice_id, NEW.amount, (v_total_amount - v_existing_paid)
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_payment_validate
+    BEFORE INSERT OR UPDATE OF invoice_id, amount
+    ON payment
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_payment_validate();
+
+-- 3.5 Payment Status Sync Trigger (AFTER INSERT / UPDATE / DELETE)
+--   - Recalculates invoice.status ('UNPAID', 'PARTIAL', 'PAID') from SUM(amount).
+--   - Safe when parent invoice is deleted (ON DELETE CASCADE).
+CREATE OR REPLACE FUNCTION fn_payment_sync_invoice_status()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_invoice_ids   INTEGER[];
+    v_inv_id        INTEGER;
+    v_total_amount  NUMERIC(12, 2);
+    v_total_paid    NUMERIC(12, 2);
+    v_new_status    VARCHAR(10);
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        v_invoice_ids := ARRAY[NEW.invoice_id];
+    ELSIF TG_OP = 'DELETE' THEN
+        v_invoice_ids := ARRAY[OLD.invoice_id];
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.invoice_id IS DISTINCT FROM NEW.invoice_id THEN
+            v_invoice_ids := ARRAY[OLD.invoice_id, NEW.invoice_id];
+        ELSE
+            v_invoice_ids := ARRAY[NEW.invoice_id];
+        END IF;
+    END IF;
+
+    FOREACH v_inv_id IN ARRAY v_invoice_ids LOOP
+        SELECT total_amount
+          INTO v_total_amount
+          FROM invoice
+         WHERE invoice_id = v_inv_id;
+
+        -- Parent invoice may have been deleted via ON DELETE CASCADE.
+        IF NOT FOUND THEN
+            CONTINUE;
+        END IF;
+
+        SELECT COALESCE(SUM(amount), 0)::NUMERIC(12, 2)
+          INTO v_total_paid
+          FROM payment
+         WHERE invoice_id = v_inv_id;
+
+        IF v_total_paid = 0 THEN
+            v_new_status := 'UNPAID';
+        ELSIF v_total_paid < v_total_amount THEN
+            v_new_status := 'PARTIAL';
+        ELSE
+            v_new_status := 'PAID';
+        END IF;
+
+        UPDATE invoice
+           SET status = v_new_status
+         WHERE invoice_id = v_inv_id
+           AND status IS DISTINCT FROM v_new_status;
+    END LOOP;
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_payment_sync_invoice_status
+    AFTER INSERT OR UPDATE OF invoice_id, amount OR DELETE
+    ON payment
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_payment_sync_invoice_status();
+
+-- -----------------------------------------------------------------------------
 -- 4. Bonus Views
 -- -----------------------------------------------------------------------------
 
@@ -208,5 +561,6 @@ SELECT
 FROM part
 WHERE stock_qty < 3
 ORDER BY stock_qty ASC, part_id ASC;
+
 
 COMMIT;
