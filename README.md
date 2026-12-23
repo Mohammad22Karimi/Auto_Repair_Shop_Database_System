@@ -99,18 +99,3 @@ psql "postgresql://postgres:postgres@localhost:5432/auto_repair_shop" -v ON_ERRO
 |---|---|---|
 | **محمد کریمی (`Mohammad Karimi`)** | راه‌اندازی مخزن و `.gitignore`، طراحی جداول (`customer`، `vehicle`، `part`، `repair_order`، `invoice`، `payment`)، محدودیت‌های `DOMAIN` / `UNIQUE` / `FOREIGN KEY` (`ON DELETE RESTRICT` و `ON DELETE CASCADE`)، ایندکس‌ها، ویوها (`InvoiceSummary` و `v_critical_parts`)، مستندات نمودار `ER`، صفحه راهنمای HTML و راهنمای گیتهاب | `.gitignore`، `sql/project.sql` (بخش `DDL` و `VIEW`)، `docs/schema.md`، `docs/guide.html`، `docs/git-workflow.md` |
 | **معصومه براتی (`Masoumeh Barati`)** | پیاده‌سازی تریگرها (مدیریت موجودی انبار، محاسبه خودکار و قفل `UPDATE` مبلغ فاکتور، اعتبارسنجی پرداخت و همگام‌سازی وضعیت)، درج داده‌های اولیه دقیق مستند، بازنشانی `sequence`ها، مجموعه تست‌ها، اسکریپت‌های اجرا و نهایی‌سازی `README.md` | `sql/project.sql` (بخش تریگرها و `seed data`)، `sql/tests.sql`، `scripts/run.ps1`، `scripts/run.sh`، `README.md` |
-
-### روند ادغام و تحویل نهایی
-
-1. هر عضو روی شاخه (`branch`) جداگانه طبق راهنمای دقیق [docs/git-workflow.md](docs/git-workflow.md) کار کرده و پس از بازبینی (`PR` / `review`) در `main` ادغام کند (`feat/schema-and-views`، `feat/triggers-and-seed`، `test/queries-and-scripts`، `docs/html-guide` و `docs/readme-update`).
-2. اجرای صحیح و بدون خطای هر دو فایل `sql/project.sql` و `sql/tests.sql` (حتی در دو اجرای متوالی) با دستور `psql -v ON_ERROR_STOP=1` بررسی شود.
-3. برای تحویل نهایی درس، **فقط دو فایل مستقل** `sql/project.sql` و `sql/tests.sql` ارسال شوند.
-
----
-
-## وضعیت انجام کار
-
-- **مرحله ۱ (تکمیل شده):** ساختار پوشه‌ها، `.gitignore`، فایل `README.md` (فارسی با کلیدواژه‌های فنی انگلیسی) و فایل مستقل `sql/project.sql`.
-- **مرحله ۲ (تکمیل شده):** مجموعه تست `sql/tests.sql`، مستندات فارسی `docs/schema.md` و اسکریپت‌های اجرا `scripts/run.ps1` و `scripts/run.sh`.
-- **مرحله ۳ (تکمیل شده):** اصلاح `customer.phone` به `VARCHAR(11)`، تغییر نام ویو به `InvoiceSummary` مطابق مستند، ایمن‌سازی قفل ردیف در `fn_payment_validate`، افزودن تست `10.12a/b`، ساخت راهنمای تعاملی `docs/guide.html` و راهنمای گیتهاب `docs/git-workflow.md`.
-- **بررسی زنده روی `PostgreSQL 18.7` (تأیید شده):** اجرای **دو بار متوالی** اسکریپت `./scripts/run.sh` (برای اثبات `idempotency`) بدون هیچ خطایی انجام شد؛ تمامی کوئری‌های `Q1`–`Q9`، تست‌های `10.1`–`10.12b`، سناریوهای امتیازی `Bonus 1`–`5b`، ویوهای `InvoiceSummary` و `v_critical_parts` و شمارش نهایی ردیف‌ها (`10/10/10/10/8/7`) با موفقیت `PASS` شدند.
