@@ -96,7 +96,7 @@ psql "postgresql://postgres:postgres@localhost:5432/auto_repair_shop" -v ON_ERRO
 ## تقسیم کار تیم دو نفره
 
 | عضو | شرح مسئولیت‌ها | فایل‌های اصلی |
-
+|---|---|---|
 | **محمد کریمی (`Mohammad Karimi`)** | راه‌اندازی مخزن و `.gitignore`، طراحی جداول (`customer`، `vehicle`، `part`، `repair_order`، `invoice`، `payment`)، محدودیت‌های `DOMAIN` / `UNIQUE` / `FOREIGN KEY` (`ON DELETE RESTRICT` و `ON DELETE CASCADE`)، ایندکس‌ها، ویوها (`InvoiceSummary` و `v_critical_parts`)، مستندات نمودار `ER`، صفحه راهنمای HTML و راهنمای گیتهاب | `.gitignore`، `sql/project.sql` (بخش `DDL` و `VIEW`)، `docs/schema.md`، `docs/guide.html`، `docs/git-workflow.md` |
 | **معصومه براتی (`Masoumeh Barati`)** | پیاده‌سازی تریگرها (مدیریت موجودی انبار، محاسبه خودکار و قفل `UPDATE` مبلغ فاکتور، اعتبارسنجی پرداخت و همگام‌سازی وضعیت)، درج داده‌های اولیه دقیق مستند، بازنشانی `sequence`ها، مجموعه تست‌ها، اسکریپت‌های اجرا و نهایی‌سازی `README.md` | `sql/project.sql` (بخش تریگرها و `seed data`)، `sql/tests.sql`، `scripts/run.ps1`، `scripts/run.sh`، `README.md` |
 
