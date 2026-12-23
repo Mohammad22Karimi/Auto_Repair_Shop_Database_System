@@ -562,5 +562,96 @@ FROM part
 WHERE stock_qty < 3
 ORDER BY stock_qty ASC, part_id ASC;
 
+-- -----------------------------------------------------------------------------
+-- 5. Exact Seed Data (from Course Specification PDF, Tables 1-6)
+-- -----------------------------------------------------------------------------
+
+-- 5.1 Customers (10 rows)
+INSERT INTO customer (customer_id, full_name, phone, email) VALUES
+    (1,  'Ali Ahmadi',      '09121111111', 'ali@example.com'),
+    (2,  'Sara Mohammadi',  '09122222222', 'sara@example.com'),
+    (3,  'Reza Karimi',     '09123333333', 'reza@example.com'),
+    (4,  'Hassan Nouri',    '09124444444', 'hassan@example.com'),
+    (5,  'Zahra Jafari',    '09125555555', 'zahra@example.com'),
+    (6,  'Nima Ahmadi',     '09126666666', 'nima@example.com'),
+    (7,  'Fatemeh Rahimi',  '09127777777', 'fatemeh@example.com'),
+    (8,  'Soheil Rahimi',   '09128888888', 'soheil@example.com'),
+    (9,  'Neda Shirazi',    '09129999999', 'neda@example.com'),
+    (10, 'Sina Kamali',     '09351111111', 'sina@example.com');
+
+-- 5.2 Vehicles (10 rows: VIN001-VIN010)
+INSERT INTO vehicle (vin, plate_no, brand, model, model_year, customer_id) VALUES
+    ('VIN001', 'IR 11A111', 'Honda',    'Accord',  2012, 1),
+    ('VIN002', 'IR 22B222', 'Chrysler', '300',     2016, 2),
+    ('VIN003', 'IR 33C333', 'Toyota',   'Camry',   2020, 3),
+    ('VIN004', 'IR 44D444', 'Ford',     'Mustang', 2019, 4),
+    ('VIN005', 'IR 55E555', 'Hyundai',  'Sonata',  2017, 5),
+    ('VIN006', 'IR 66F666', 'BMW',      '320i',    2021, 6),
+    ('VIN007', 'IR 77G777', 'Kia',      'Optima',  2015, 7),
+    ('VIN008', 'IR 88H888', 'Nissan',   'Altima',  2019, 8),
+    ('VIN009', 'IR 99I999', 'Honda',    'Civic',   2018, 9),
+    ('VIN010', 'IR 10J100', 'Benz',     'C200',    2018, 10);
+
+-- 5.3 Parts (10 rows; STARTING stock before repair_order trigger deductions)
+INSERT INTO part (part_id, name, unit_price, stock_qty) VALUES
+    (1,  'Brake Pad Set',  80.00,  5),
+    (2,  'Oil Filter',     12.00, 10),
+    (3,  'AC Gas Can',     25.00,  3),
+    (4,  'Spark Plug',     15.00, 20),
+    (5,  'Car Battery',   120.00,  4),
+    (6,  'Air Filter',     18.00, 15),
+    (7,  'Cabin Filter',   22.00,  8),
+    (8,  'Wiper Blade',    10.00, 25),
+    (9,  'Timing Belt',    90.00,  2),
+    (10, 'Fuel Pump',     150.00,  5);
+
+-- 5.4 Repair Orders (10 rows; trg_manage_part_stock deducts stock automatically)
+INSERT INTO repair_order (order_id, opened_at, status, closed_at, labor_cost, part_id, part_qty, vin) VALUES
+    (1,  '2024-01-01', 'CLOSED', '2024-01-02', 50.00, 2, 1, 'VIN001'),
+    (2,  '2024-01-03', 'OPEN',   NULL,         40.00, 1, 1, 'VIN002'),
+    (3,  '2024-01-05', 'CLOSED', '2024-01-06', 80.00, 4, 4, 'VIN003'),
+    (4,  '2024-01-10', 'CLOSED', '2024-01-11', 30.00, 5, 1, 'VIN004'),
+    (5,  '2024-01-12', 'OPEN',   NULL,         25.00, 6, 1, 'VIN005'),
+    (6,  '2024-01-15', 'CLOSED', '2024-01-16', 60.00, 2, 1, 'VIN006'),
+    (7,  '2024-01-16', 'CLOSED', '2024-01-16', 15.00, 8, 2, 'VIN006'),
+    (8,  '2024-01-18', 'CLOSED', '2024-01-19', 20.00, 7, 1, 'VIN006'),
+    (9,  '2024-01-20', 'CLOSED', '2024-01-21', 45.00, 3, 1, 'VIN007'),
+    (10, '2024-01-22', 'CLOSED', '2024-01-23', 55.00, 2, 1, 'VIN008');
+
+-- 5.5 Invoices (8 rows; total_amount & initial status='UNPAID' set by trigger)
+--   Expected computed totals:
+--     1->62.00, 2->140.00, 3->150.00, 4->72.00,
+--     5->35.00, 6->42.00,  7->70.00,  8->67.00
+INSERT INTO invoice (invoice_id, order_id, issued_at) VALUES
+    (1, 1,  '2024-01-02'),
+    (2, 3,  '2024-01-06'),
+    (3, 4,  '2024-01-11'),
+    (4, 6,  '2024-01-16'),
+    (5, 7,  '2024-01-16'),
+    (6, 8,  '2024-01-19'),
+    (7, 9,  '2024-01-21'),
+    (8, 10, '2024-01-23');
+
+-- 5.6 Payments (7 rows; trg_payment_sync_invoice_status updates Invoice.status)
+--   Resulting statuses:
+--     1=PAID, 2=PARTIAL (100/140), 3=UNPAID (0/150), 4=PAID,
+--     5=PAID, 6=PAID, 7=PAID, 8=PARTIAL (40/67)
+INSERT INTO payment (payment_id, invoice_id, paid_at, amount, method) VALUES
+    (1, 1, '2024-01-02',  62.00, 'CARD'),
+    (2, 2, '2024-01-07', 100.00, 'CASH'),
+    (3, 4, '2024-01-16',  72.00, 'TRANSFER'),
+    (4, 5, '2024-01-17',  35.00, 'CARD'),
+    (5, 6, '2024-01-19',  42.00, 'CASH'),
+    (6, 7, '2024-01-22',  70.00, 'CARD'),
+    (7, 8, '2024-01-24',  40.00, 'TRANSFER');
+
+-- -----------------------------------------------------------------------------
+-- 6. Sync Identity Sequences After Explicit Seed Inserts
+-- -----------------------------------------------------------------------------
+SELECT setval(pg_get_serial_sequence('customer',     'customer_id'), COALESCE((SELECT MAX(customer_id) FROM customer), 1), true);
+SELECT setval(pg_get_serial_sequence('part',         'part_id'),     COALESCE((SELECT MAX(part_id)     FROM part),     1), true);
+SELECT setval(pg_get_serial_sequence('repair_order', 'order_id'),    COALESCE((SELECT MAX(order_id)    FROM repair_order), 1), true);
+SELECT setval(pg_get_serial_sequence('invoice',      'invoice_id'),  COALESCE((SELECT MAX(invoice_id)  FROM invoice),  1), true);
+SELECT setval(pg_get_serial_sequence('payment',      'payment_id'),  COALESCE((SELECT MAX(payment_id)  FROM payment),  1), true);
 
 COMMIT;
